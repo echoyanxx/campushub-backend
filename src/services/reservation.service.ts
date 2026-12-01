@@ -6,7 +6,17 @@ import User from '../models/User';
 import type {
   CreateReservationRequest,
   Reservation as ReservationResponse,
+  ReservationPage,
 } from '../../shared/api';
+
+interface ReservationPageOptions {
+  after?: string;
+  limit: number;
+}
+
+interface CreateReservationInput extends CreateReservationRequest {
+  userId: string;
+}
 
 const toReservationResponse = (
   reservation: HydratedDocument<IReservation>,
@@ -19,19 +29,43 @@ const toReservationResponse = (
   status: reservation.status,
 });
 
-export const getReservationsByUser = async (userId: string): Promise<ReservationResponse[]> => {
-  const reservations = await Reservation.find({ userId }).sort({ startTime: 1, _id: 1 }).exec();
-  return reservations.map(toReservationResponse);
+export const getReservationsByUser = async (
+  userId: string,
+  { after, limit }: ReservationPageOptions,
+): Promise<ReservationPage> => {
+  const cursor = after
+    ? await Reservation.findOne({ _id: after, userId }).select('startTime').exec()
+    : null;
+  if (after && !cursor) {
+    throw new ServiceError('INVALID_CURSOR', 'Reservation history cursor is invalid.');
+  }
+
+  const filter = cursor
+    ? {
+        userId,
+        $or: [
+          { startTime: { $gt: cursor.startTime } },
+          { startTime: cursor.startTime, _id: { $gt: cursor._id } },
+        ],
+      }
+    : { userId };
+  const results = await Reservation.find(filter)
+    .sort({ startTime: 1, _id: 1 })
+    .limit(limit + 1)
+    .exec();
+  const reservations = results.slice(0, limit).map(toReservationResponse);
+  const nextCursor = results.length > limit ? reservations[limit - 1].id : null;
+  return { reservations, nextCursor };
 };
 
 export const createReservation = async (
-  input: CreateReservationRequest,
+  input: CreateReservationInput,
 ): Promise<ReservationResponse> => {
   const { resourceId, userId, startTime, endTime } = input;
   const start = new Date(startTime);
   const end = new Date(endTime);
 
-  if (start >= end) {
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start >= end) {
     throw new ServiceError('INVALID_TIME_RANGE', 'startTime must be before endTime.');
   }
 
@@ -84,10 +118,13 @@ export const createReservation = async (
   );
 };
 
-export const cancelReservation = async (id: string): Promise<ReservationResponse> => {
+export const cancelReservation = async (
+  id: string,
+  userId: string,
+): Promise<ReservationResponse> => {
   // Setting the same status again is safe, including concurrent cancellation requests.
-  const reservation = await Reservation.findByIdAndUpdate(
-    id,
+  const reservation = await Reservation.findOneAndUpdate(
+    { _id: id, userId },
     { $set: { status: 'CANCELLED' } },
     { returnDocument: 'after', runValidators: true },
   ).exec();

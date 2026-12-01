@@ -30,8 +30,8 @@ type filters, loading, empty and error states, and retry via Refresh. It display
 live API data; it does not seed or fabricate resources.
 
 MongoDB must be running for resource requests. Reservation creation requires a
-replica set or sharded cluster, plus existing resource and user IDs, as documented
-in the backend contract. This API does not provide login or user creation.
+replica set or sharded cluster, an existing resource, and an access token issued
+for an existing user. [Backend token setup](../README.md#run-locally)
 
 ## API contract
 
@@ -39,12 +39,12 @@ in the backend contract. This API does not provide login or user creation.
 declaration-only interfaces in `../shared/api.d.ts`; HTTP methods stay in
 `src/api/campushubApi.ts`:
 
-| Method                                                 | HTTP request                                 | Result          |
-| ------------------------------------------------------ | -------------------------------------------- | --------------- |
-| `fetchResources(type?: string)`                        | `GET /resources?type=ROOM` (filter optional) | `Resource[]`    |
-| `createReservation(payload: CreateReservationRequest)` | `POST /reservations`                         | `Reservation`   |
-| `fetchUserReservations(userId: string)`                | `GET /reservations/user/{userId}`            | `Reservation[]` |
-| `cancelReservation(reservationId: string)`             | `PATCH /reservations/{id}/cancel` (no body)  | `Reservation`   |
+| Method                                                | HTTP request                                 | Result            |
+| ----------------------------------------------------- | -------------------------------------------- | ----------------- |
+| `fetchResources(type?: string)`                       | `GET /resources?type=ROOM` (filter optional) | `Resource[]`      |
+| `createReservation(payload, accessToken)`             | `POST /reservations`                         | `Reservation`     |
+| `fetchUserReservations(accessToken, signal?, after?)` | `GET /reservations/me`                       | `ReservationPage` |
+| `cancelReservation(reservationId, accessToken)`       | `PATCH /reservations/{id}/cancel`            | `Reservation`     |
 
 `CreateReservationRequest` matches the OpenAPI request schema. Resource
 fields are `type` and `isAvailable`. Reservation statuses are `PENDING`,
@@ -116,10 +116,9 @@ overlapping request from a different student.
 
 ## Interactive booking flow
 
-1. Enter the MongoDB identifier of an existing student in **Current student** and
-   select **Set student**. This lab selector does not authenticate users or create
-   students; the existing backend API has no login endpoint. The selected student
-   is held in React state and resets when the page reloads.
+1. Enter your issued access token in **Reservation access** and select
+   **Use access token**. The client holds the token in memory until you clear it,
+   replace it, or reload the page. The API verifies it on each reservation request.
 2. Use **Study rooms**, **Equipment**, or **Labs** to filter `ResourceList`.
    Select **Book this resource** on an available card. Unavailable resources stay
    visible with their booking action disabled.
@@ -132,18 +131,19 @@ overlapping request from a different student.
 4. `UserReservations` shows the current student's `PENDING` and `CONFIRMED` bookings
    in start-time order. **Cancel Reservation** shows a pending state, uses the
    server response to remove the cancelled booking, then reloads the list.
-   Failures keep the booking visible with an error. **Refresh bookings** retries
-   failed loads. If a refresh fails, the last successfully loaded list is retained.
+   Failures keep the booking visible with an error. **Load more bookings** fetches
+   the next page. **Refresh bookings** reloads the first page and retains the last
+   successfully loaded list if the request fails.
 
 HTTP calls stay in the API module; hooks coordinate requests, loading, mutation
-state, and cleanup. Switching student remounts student-specific components and
-aborts previous reads so late responses cannot replace the new student's state.
+state, and cleanup. Changing or clearing the token remounts reservation components
+and aborts previous reads so late responses cannot update the new session.
 Changing resource resets the booking form. A booking that already reached the
 server can still finish after a selection change and will refresh the dashboard.
 
 With a running backend and MongoDB replica set, manually verify: filter resources;
 submit missing/equal/reversed times; create a booking; attempt an overlapping
-booking; cancel and confirm removal; switch student and confirm the list changes;
+booking; cancel and confirm removal; switch tokens and confirm the list changes;
 stop the backend and check error/retry behavior. The Node tests cover API requests,
 error contracts, local-time conversion, validation, and dashboard selection.
 Playwright checks resource filtering and booking in a browser against the live test API. The separate

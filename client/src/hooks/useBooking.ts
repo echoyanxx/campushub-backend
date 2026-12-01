@@ -7,7 +7,7 @@ import { getErrorMessage } from '../utils/errorMessage.ts';
 
 interface UseBookingOptions {
   resource: Resource | null;
-  userId: string | null;
+  accessToken: string | null;
   onBooked: (reservation: Reservation) => void;
 }
 
@@ -21,7 +21,11 @@ interface BookingState {
   submit: () => Promise<void>;
 }
 
-export const useBooking = ({ resource, userId, onBooked }: UseBookingOptions): BookingState => {
+export const useBooking = ({
+  resource,
+  accessToken,
+  onBooked,
+}: UseBookingOptions): BookingState => {
   const [values, setValues] = useState<BookingValues>({ startTime: '', endTime: '' });
   const [errors, setErrors] = useState<BookingErrors>({});
   const [error, setError] = useState<string | null>(null);
@@ -45,10 +49,10 @@ export const useBooking = ({ resource, userId, onBooked }: UseBookingOptions): B
   };
 
   const submit = async (): Promise<void> => {
-    if (pending.current) return;
+    if (pending.current || !accessToken) return;
     setError(null);
     setSuccess(null);
-    const result = validateBooking(values, resource, userId);
+    const result = validateBooking(values, resource);
     if (!result.valid) {
       setErrors(result.errors);
       return;
@@ -57,7 +61,7 @@ export const useBooking = ({ resource, userId, onBooked }: UseBookingOptions): B
     pending.current = true;
     setSubmitting(true);
     try {
-      const reservation = await createReservation(result.payload);
+      const reservation = await createReservation(result.payload, accessToken);
       // Refresh the dashboard even if the student selected another resource meanwhile.
       onBooked(reservation);
       if (!mounted.current) return;

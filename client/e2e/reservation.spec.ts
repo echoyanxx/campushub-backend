@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { APIRequestContext, Page, Response, TestInfo } from '@playwright/test';
 import fixtures from './fixtures/reservation.json' with { type: 'json' };
@@ -37,12 +38,31 @@ function bookingTimeLabel(time: string): string {
   return new Date(time).toLocaleString(browserLocale, { timeZone: browserTimezone });
 }
 
-async function setStudent(page: Page, studentId: string): Promise<void> {
+function accessToken(studentId: string): string {
+  const secret = process.env.CAMPUSHUB_E2E_JWT_SECRET;
+  if (!secret) throw new Error('The reservation test signing key is missing.');
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const claims = Buffer.from(
+    JSON.stringify({
+      sub: studentId,
+      iss: 'campushub',
+      aud: 'campushub-api',
+      exp: Math.floor(Date.now() / 1000) + 120,
+    }),
+  ).toString('base64url');
+  const contents = `${header}.${claims}`;
+  const signature = createHmac('sha256', Buffer.from(secret, 'base64url'))
+    .update(contents)
+    .digest('base64url');
+  return `${contents}.${signature}`;
+}
+
+async function signIn(page: Page, studentId: string): Promise<void> {
   await page.goto('/');
-  const student = page.getByRole('region', { name: 'Current student' });
-  await student.getByLabel('Student ID', { exact: true }).fill(studentId);
-  await student.getByRole('button', { name: 'Set student', exact: true }).click();
-  await expect(student.getByRole('status')).toContainText(studentId);
+  const student = page.getByRole('region', { name: 'Reservation access' });
+  await student.getByLabel('Access token', { exact: true }).fill(accessToken(studentId));
+  await student.getByRole('button', { name: 'Use access token', exact: true }).click();
+  await expect(student.getByRole('button', { name: 'Clear access token' })).toBeVisible();
 }
 
 async function requestBooking(
@@ -74,9 +94,14 @@ test('Student successfully requests an available study room', async ({ page }: {
 }: TestInfo): Promise<void> => {
   const room = fixtures.studyRoom;
   const slot = await tomorrowSlot(page, workerIndex, 10);
+  const booking = page
+    .getByRole('region', { name: 'My Bookings' })
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name: room.name, exact: true }) })
+    .filter({ has: page.getByText(bookingTimeLabel(slot.startTime), { exact: true }) });
 
-  await test.step('Given the student has set their ID', async (): Promise<void> => {
-    await setStudent(page, fixtures.students.roomRequester);
+  await test.step('Given the student has provided an access token', async (): Promise<void> => {
+    await signIn(page, fixtures.students.roomRequester);
   });
 
   await test.step('When they filter by Study rooms and request the room from 10 to 11 AM', async (): Promise<void> => {
@@ -90,17 +115,20 @@ test('Student successfully requests an available study room', async ({ page }: {
       'Booking requested. Your reservation is pending confirmation.',
     );
 
-    const bookings = page.getByRole('region', { name: 'My Bookings' });
-    const booking = bookings
-      .getByRole('listitem')
-      .filter({
-        has: page.getByRole('heading', { name: room.name, exact: true }),
-      })
-      .filter({
-        has: page.getByText(bookingTimeLabel(slot.startTime), { exact: true }),
-      });
     await expect(booking.getByText('Pending', { exact: true })).toBeVisible();
     await expect(booking.getByText(bookingTimeLabel(slot.endTime), { exact: true })).toBeVisible();
+  });
+
+  await test.step('And the student can cancel their booking', async (): Promise<void> => {
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (response: Response): boolean => response.request().method() === 'PATCH',
+      ),
+      booking.getByRole('button', { name: /^Cancel reservation for /i }).click(),
+    ]);
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({ status: 'CANCELLED' });
+    await expect(booking).toHaveCount(0);
   });
 });
 
@@ -112,15 +140,16 @@ test('Student receives a conflict alert when a resource is already reserved', as
   const { printerOwner, printerRequester } = fixtures.students;
   const slot = await tomorrowSlot(page, workerIndex, 14);
   const bookings = page.getByRole('region', { name: 'My Bookings' });
-  const studentReservations = `${reservationsPath}/user/${printerRequester}`;
+  const studentReservations = `${reservationsPath}/me`;
 
   await test.step('Given the printer is already reserved from 2 to 3 PM and a different student has no bookings', async (): Promise<void> => {
     const existing = await request.post(reservationsPath, {
-      data: { ...slot, resourceId: printer.id, userId: printerOwner },
+      data: { ...slot, resourceId: printer.id },
+      headers: { Authorization: `Bearer ${accessToken(printerOwner)}` },
     });
     await expect(existing).toBeOK();
 
-    await setStudent(page, printerRequester);
+    await signIn(page, printerRequester);
     await expect(bookings.getByText(noBookingsMessage, { exact: true })).toBeVisible();
   });
 
@@ -144,11 +173,13 @@ test('Student receives a conflict alert when a resource is already reserved', as
       ),
       bookings.getByRole('button', { name: 'Refresh bookings', exact: true }).click(),
     ]);
-    expect([200, 304]).toContain(refreshed.status());
+    expect(refreshed.status()).toBe(200);
     await expect(bookings.getByText(noBookingsMessage, { exact: true })).toBeVisible();
 
-    const storedReservations = await request.get(studentReservations);
+    const storedReservations = await request.get(studentReservations, {
+      headers: { Authorization: `Bearer ${accessToken(printerRequester)}` },
+    });
     await expect(storedReservations).toBeOK();
-    expect(await storedReservations.json()).toEqual([]);
+    expect(await storedReservations.json()).toEqual({ reservations: [], nextCursor: null });
   });
 });

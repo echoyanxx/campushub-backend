@@ -5,19 +5,19 @@ import styles from './Reservation.module.css';
 
 interface BookingFormProps {
   resource: Resource | null;
-  userId: string | null;
+  accessToken: string | null;
   onBooked: (reservation: Reservation) => void;
 }
 
-// Reset mutation state whenever the student or selected resource changes.
+// Reset mutation state whenever the selected resource changes.
 export const BookingForm = (props: BookingFormProps): ReactElement => (
-  <BookingFields key={`${props.userId ?? 'guest'}:${props.resource?.id ?? 'none'}`} {...props} />
+  <BookingFields key={props.resource?.id ?? 'none'} {...props} />
 );
 
-const BookingFields = ({ resource, userId, onBooked }: BookingFormProps): ReactElement => {
+const BookingFields = ({ resource, accessToken, onBooked }: BookingFormProps): ReactElement => {
   const { values, errors, error, success, submitting, setField, submit } = useBooking({
     resource,
-    userId,
+    accessToken,
     onBooked,
   });
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>): void => {
@@ -32,10 +32,10 @@ const BookingFields = ({ resource, userId, onBooked }: BookingFormProps): ReactE
           ? `${resource.name} · ${resource.location}`
           : 'Choose a resource from the directory to get started.'}
       </p>
-      {!userId && <p className={styles.hint}>Set your student ID above before booking.</p>}
+      {!accessToken && <p className={styles.hint}>Enter an access token before booking.</p>}
       <form onSubmit={handleSubmit} noValidate aria-busy={submitting}>
         <fieldset
-          disabled={submitting || !resource || !userId || !resource.isAvailable}
+          disabled={submitting || !resource || !accessToken || !resource.isAvailable}
           className={styles.fields}
         >
           <legend className={styles.legend}>Reservation times</legend>
@@ -85,9 +85,9 @@ const BookingFields = ({ resource, userId, onBooked }: BookingFormProps): ReactE
             {submitting ? 'Submitting booking…' : 'Request booking'}
           </button>
         </fieldset>
-        {(errors.resource || errors.userId || errors.startTime || errors.endTime) && (
+        {(errors.resource || errors.startTime || errors.endTime) && (
           <p className={styles.error} role="alert">
-            {errors.resource || errors.userId || 'Check the reservation times below their fields.'}
+            {errors.resource || 'Check the reservation times below their fields.'}
           </p>
         )}
         {error && (

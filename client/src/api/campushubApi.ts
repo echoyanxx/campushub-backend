@@ -2,6 +2,7 @@ import type {
   CreateReservationRequest,
   ErrorResponse,
   Reservation,
+  ReservationPage,
   Resource,
 } from '../../../shared/api';
 
@@ -47,6 +48,12 @@ const isReservation = (value: unknown): value is Reservation =>
   isTimestamp(value.startTime) &&
   isTimestamp(value.endTime) &&
   (value.status === 'PENDING' || value.status === 'CONFIRMED' || value.status === 'CANCELLED');
+
+const isReservationPage = (value: unknown): value is ReservationPage =>
+  isObject(value) &&
+  Array.isArray(value.reservations) &&
+  value.reservations.every(isReservation) &&
+  (value.nextCursor === null || isIdentifier(value.nextCursor));
 
 const isErrorResponse = (value: unknown): value is ErrorResponse =>
   isObject(value) && typeof value.code === 'string' && typeof value.message === 'string';
@@ -147,9 +154,9 @@ export const fetchResources = async (type?: string, signal?: AbortSignal): Promi
 
 export const createReservation = async (
   payload: CreateReservationRequest,
+  accessToken: string,
 ): Promise<Reservation> => {
   validateIdentifier(payload.resourceId, 'Resource ID');
-  validateIdentifier(payload.userId, 'User ID');
   if (!isTimestamp(payload.startTime) || !isTimestamp(payload.endTime)) {
     throw new ApiError(
       400,
@@ -162,26 +169,31 @@ export const createReservation = async (
   }
   return request('/reservations', isReservation, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
     body: JSON.stringify(payload),
   });
 };
 
 export const fetchUserReservations = async (
-  userId: string,
+  accessToken: string,
   signal?: AbortSignal,
-): Promise<Reservation[]> => {
-  validateIdentifier(userId, 'User ID');
-  return request(
-    `/reservations/user/${encodeURIComponent(userId)}`,
-    (value: unknown): value is Reservation[] => Array.isArray(value) && value.every(isReservation),
-    { signal },
-  );
+  after?: string,
+): Promise<ReservationPage> => {
+  if (after !== undefined) validateIdentifier(after, 'Reservation cursor');
+  const query = after === undefined ? '' : `?${new URLSearchParams({ after })}`;
+  return request(`/reservations/me${query}`, isReservationPage, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
 };
 
-export const cancelReservation = async (reservationId: string): Promise<Reservation> => {
+export const cancelReservation = async (
+  reservationId: string,
+  accessToken: string,
+): Promise<Reservation> => {
   validateIdentifier(reservationId, 'Reservation ID');
   return request(`/reservations/${encodeURIComponent(reservationId)}/cancel`, isReservation, {
     method: 'PATCH',
+    headers: { Authorization: `Bearer ${accessToken}` },
   });
 };

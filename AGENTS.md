@@ -22,6 +22,9 @@ Keep each layer in its dedicated files:
 - `src/controllers/`: parse and validate requests, call services, format typed
   responses/status codes; Express 5 forwards rejected handlers to `src/middleware/errorHandler.ts`.
   No database queries or domain rules.
+- `src/middleware/`: sanitize incoming fields and verify reservation bearer tokens.
+  Carry the verified user ID in typed response locals. Cancellation must match the
+  reservation and its authenticated owner in the same service update.
 - `src/services/`: business rules and workflows, with database access through models;
   no Express request/response dependencies.
 - `src/models/`: typed Mongoose schemas, persistence validation, and interfaces only;

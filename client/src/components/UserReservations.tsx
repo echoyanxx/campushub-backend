@@ -4,22 +4,28 @@ import { useReservations } from '../hooks/useReservations';
 import styles from './Reservation.module.css';
 
 interface UserReservationsProps {
-  userId: string | null;
+  accessToken: string | null;
   resources: Resource[];
   refreshKey: number;
 }
 
-export const UserReservations = (props: UserReservationsProps): ReactElement => (
-  <ReservationList key={props.userId ?? 'guest'} {...props} />
-);
-
-const ReservationList = ({
-  userId,
+export const UserReservations = ({
+  accessToken,
   resources,
   refreshKey,
 }: UserReservationsProps): ReactElement => {
-  const { reservations, loading, loadError, actionError, success, cancellingId, refresh, cancel } =
-    useReservations(userId, refreshKey);
+  const {
+    reservations,
+    loading,
+    loadError,
+    actionError,
+    success,
+    cancellingId,
+    hasMore,
+    loadMore,
+    refresh,
+    cancel,
+  } = useReservations(accessToken, refreshKey);
   const resourceName = (resourceId: string): string =>
     resources.find((resource: Resource): boolean => resource.id === resourceId)?.name ??
     `Resource ${resourceId}`;
@@ -29,14 +35,14 @@ const ReservationList = ({
         <h2 id="my-bookings-title">My Bookings</h2>
         <button
           type="button"
-          disabled={!userId || loading || cancellingId !== null}
+          disabled={!accessToken || loading || cancellingId !== null}
           onClick={refresh}
         >
           Refresh bookings
         </button>
       </div>
       <p className={styles.hint}>Pending and confirmed reservations for the current student.</p>
-      {!userId && <p>Set your student ID above to see your bookings.</p>}
+      {!accessToken && <p>Enter an access token to see your bookings.</p>}
       {loadError && (
         <p className={styles.error} role="alert">
           {loadError} Use Refresh bookings to try again.
@@ -54,10 +60,10 @@ const ReservationList = ({
       )}
       <div aria-busy={loading}>
         {loading && <p role="status">Loading your bookings…</p>}
-        {userId && !loading && !loadError && reservations.length === 0 && (
+        {accessToken && !loading && !loadError && !hasMore && reservations.length === 0 && (
           <p role="status">No active bookings. Choose a resource to make your first reservation.</p>
         )}
-        {userId && reservations.length > 0 && (
+        {accessToken && reservations.length > 0 && (
           <ul className={styles.bookings}>
             {reservations.map((reservation: Reservation): ReactElement => (
               <li className={styles.booking} key={reservation.id}>
@@ -92,6 +98,11 @@ const ReservationList = ({
           </ul>
         )}
       </div>
+      {hasMore && (
+        <button type="button" onClick={loadMore} disabled={loading || cancellingId !== null}>
+          Load more bookings
+        </button>
+      )}
     </section>
   );
 };

@@ -5,6 +5,7 @@ const originalEnvironment: Record<string, string | undefined> = {
   PORT: process.env.PORT,
   NODE_ENV: process.env.NODE_ENV,
   MONGODB_URI: process.env.MONGODB_URI,
+  JWT_SECRET: process.env.JWT_SECRET,
 };
 
 afterEach((): void => {
@@ -22,6 +23,7 @@ describe('backend environment configuration', (): void => {
     delete process.env.PORT;
     delete process.env.NODE_ENV;
     delete process.env.MONGODB_URI;
+    delete process.env.JWT_SECRET;
 
     // env.ts reads configuration at import time; isolate its module cache per test.
     await jest.isolateModulesAsync(async (): Promise<void> => {
@@ -30,6 +32,7 @@ describe('backend environment configuration', (): void => {
         PORT: 3000,
         NODE_ENV: 'development',
         MONGODB_URI: 'mongodb://localhost:27017/campushub',
+        JWT_SECRET: undefined,
       });
     });
   });
@@ -45,6 +48,7 @@ describe('backend environment configuration', (): void => {
         PORT: 4100,
         NODE_ENV: 'test',
         MONGODB_URI: 'mongodb://127.0.0.1:27017/configuration_test',
+        JWT_SECRET: process.env.JWT_SECRET,
       });
     });
   });

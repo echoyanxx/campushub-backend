@@ -12,14 +12,19 @@ export interface Resource {
 
 export interface CreateReservationRequest {
   resourceId: string;
-  userId: string;
   startTime: string;
   endTime: string;
 }
 
 export interface Reservation extends CreateReservationRequest {
   id: string;
+  userId: string;
   status: ReservationStatus;
+}
+
+export interface ReservationPage {
+  reservations: Reservation[];
+  nextCursor: string | null;
 }
 
 export interface ErrorResponse {

@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: CampusHub Reservation API
-  version: 1.1.0
-  description: CampusHub Lab 4 reservation engine. Reservation creation requires a MongoDB replica set or sharded cluster.
+  version: 2.0.0
+  description: CampusHub resources and owner-scoped reservations. Reservation creation requires a MongoDB replica set or sharded cluster.
 servers:
   - url: http://localhost:3000/api/v1
 paths:
@@ -41,7 +41,10 @@ paths:
     post:
       summary: Create a pending reservation
       operationId: createReservation
+      security:
+        - reservationBearer: []
       description: >-
+        The verified token subject determines the booking owner.
         startTime must precede endTime. PENDING and CONFIRMED reservations on the
         same resource conflict when existing.startTime < requested.endTime AND
         existing.endTime > requested.startTime. Adjacent bookings are allowed.
@@ -62,6 +65,8 @@ paths:
                 $ref: '#/components/schemas/Reservation'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -73,40 +78,74 @@ paths:
               example:
                 code: DOUBLE_BOOKING
                 message: Resource is already reserved for this time slot.
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/AuthUnavailable'
+
+  /reservations/me:
+    get:
+      summary: List the authenticated user's reservations
+      operationId: getMyReservations
+      security:
+        - reservationBearer: []
+      parameters:
+        - $ref: '#/components/parameters/ReservationAfter'
+        - $ref: '#/components/parameters/ReservationLimit'
+      responses:
+        '200':
+          $ref: '#/components/responses/ReservationHistory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/AuthUnavailable'
 
   /reservations/user/{userId}:
     get:
-      summary: Get all reservations for a user
+      summary: List reservations for the authenticated user by user ID
       operationId: getReservationsByUser
-      description: Includes PENDING, CONFIRMED, and CANCELLED bookings, sorted by startTime. Returns an empty array when there are no bookings.
+      security:
+        - reservationBearer: []
+      description: The path user ID must match the verified token subject.
       parameters:
         - name: userId
           in: path
           required: true
           schema:
             $ref: '#/components/schemas/Identifier'
+        - $ref: '#/components/parameters/ReservationAfter'
+        - $ref: '#/components/parameters/ReservationLimit'
       responses:
         '200':
-          description: All reservations belonging to the specified user
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Reservation'
+          $ref: '#/components/responses/ReservationHistory'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/AuthUnavailable'
 
   /reservations/{id}/cancel:
     patch:
       summary: Cancel a reservation
       operationId: cancelReservation
+      security:
+        - reservationBearer: []
       description: >-
-        Atomically changes PENDING or CONFIRMED to CANCELLED, freeing the slot.
+        Atomically changes an owned PENDING or CONFIRMED reservation to CANCELLED,
+        freeing the slot. Returns 404 when the reservation is missing or belongs to another user.
         Repeating cancellation returns the cancelled reservation with 200.
         No request body is required. This endpoint never reactivates a booking.
       parameters:
@@ -124,15 +163,44 @@ paths:
                 $ref: '#/components/schemas/Reservation'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
-          $ref: '#/components/responses/NotFound'
+          description: No reservation with this ID belongs to the authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/AuthUnavailable'
 
 components:
+  securitySchemes:
+    reservationBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ReservationAfter:
+      name: after
+      in: query
+      description: The nextCursor returned by the preceding page
+      schema:
+        $ref: '#/components/schemas/Identifier'
+    ReservationLimit:
+      name: limit
+      in: query
+      description: Maximum reservations returned in this page
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
   responses:
     BadRequest:
-      description: Invalid query, identifier, JSON body, timestamps, or time range
+      description: Invalid query, cursor, identifier, JSON body, timestamps, or time range
       content:
         application/json:
           schema:
@@ -149,6 +217,47 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing, invalid, or expired reservation bearer token
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+            example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: The requested user ID differs from the authenticated user ID
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    PayloadTooLarge:
+      description: The request body exceeds the parser limit
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnsupportedMediaType:
+      description: The request body uses an unsupported encoding or character set
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    AuthUnavailable:
+      description: Reservation authentication is unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ReservationHistory:
+      description: One page of the caller's reservations sorted by start time and reservation ID
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ReservationPage'
   schemas:
     Identifier:
       type: string
@@ -172,11 +281,9 @@ components:
     CreateReservationRequest:
       type: object
       additionalProperties: false
-      required: [resourceId, userId, startTime, endTime]
+      required: [resourceId, startTime, endTime]
       properties:
         resourceId:
-          $ref: '#/components/schemas/Identifier'
-        userId:
           $ref: '#/components/schemas/Identifier'
         startTime:
           type: string
@@ -204,6 +311,21 @@ components:
         status:
           type: string
           enum: [PENDING, CONFIRMED, CANCELLED]
+    ReservationPage:
+      type: object
+      additionalProperties: false
+      required: [reservations, nextCursor]
+      properties:
+        reservations:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Reservation'
+        nextCursor:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+          nullable: true
+          description: Pass this identifier as after, or stop when it is null
     ErrorResponse:
       type: object
       additionalProperties: false

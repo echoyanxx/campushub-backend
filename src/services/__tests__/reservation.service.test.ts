@@ -8,11 +8,7 @@ import {
   createReservation,
   getReservationsByUser,
 } from '../reservation.service';
-import type {
-  CreateReservationRequest,
-  Reservation as ReservationResponse,
-  ReservationStatus,
-} from '../../../shared/api';
+import type { Reservation as ReservationResponse, ReservationStatus } from '../../../shared/api';
 
 // Database-backed service tests: src/test/setup.ts isolates each suite and test.
 // Resources are created through the model because no creation service exists.
@@ -22,9 +18,10 @@ const userId = new Types.ObjectId().toString();
 const otherUserId = new Types.ObjectId().toString();
 const missingId = new Types.ObjectId().toString();
 
-type ReservationFixture = Partial<CreateReservationRequest> & { status?: ReservationStatus };
+type CreationInput = Parameters<typeof createReservation>[0];
+type ReservationFixture = Partial<CreationInput> & { status?: ReservationStatus };
 
-const input = (overrides: Partial<CreateReservationRequest> = {}): CreateReservationRequest => ({
+const input = (overrides: Partial<CreationInput> = {}): CreationInput => ({
   resourceId,
   userId,
   startTime: '2026-11-09T10:00:00.000Z',
@@ -247,7 +244,7 @@ describe('cancelReservation', (): void => {
     'cancels a %s reservation, preserves its fields, and allows rebooking',
     async (status: ReservationStatus): Promise<void> => {
       const id = await seedReservation({ status });
-      const result = await cancelReservation(id);
+      const result = await cancelReservation(id, userId);
       expect(result).toEqual({ ...input(), id, status: 'CANCELLED' });
       expect((await Reservation.findById(id).orFail().exec()).status).toBe('CANCELLED');
       expect(await Reservation.countDocuments()).toBe(1);
@@ -259,15 +256,15 @@ describe('cancelReservation', (): void => {
 
   it('returns the same response for repeated cancellations', async (): Promise<void> => {
     const id = await seedReservation();
-    const first = await cancelReservation(id);
-    await expect(cancelReservation(id)).resolves.toEqual(first);
+    const first = await cancelReservation(id, userId);
+    await expect(cancelReservation(id, userId)).resolves.toEqual(first);
     expect(await Reservation.countDocuments()).toBe(1);
   });
 
   it('handles concurrent cancellations without creating extra records', async (): Promise<void> => {
     const id = await seedReservation();
     const results = await Promise.all(
-      Array.from({ length: 4 }, (): Promise<ReservationResponse> => cancelReservation(id)),
+      Array.from({ length: 4 }, (): Promise<ReservationResponse> => cancelReservation(id, userId)),
     );
     expect(results).toEqual(
       Array.from({ length: 4 }, (): ReservationResponse => ({
@@ -282,7 +279,7 @@ describe('cancelReservation', (): void => {
 
   it('rejects a non-existent reservation without changing another booking', async (): Promise<void> => {
     const existingId = await seedReservation();
-    await expect(cancelReservation(missingId)).rejects.toMatchObject({
+    await expect(cancelReservation(missingId, userId)).rejects.toMatchObject({
       name: 'ServiceError',
       code: 'RESERVATION_NOT_FOUND',
       message: 'Reservation not found.',
@@ -295,7 +292,10 @@ describe('cancelReservation', (): void => {
 describe('getReservationsByUser', (): void => {
   it('returns an empty list for a user without reservations', async (): Promise<void> => {
     await seedReservation({ userId: otherUserId });
-    await expect(getReservationsByUser(userId)).resolves.toEqual([]);
+    await expect(getReservationsByUser(userId, { limit: 50 })).resolves.toEqual({
+      reservations: [],
+      nextCursor: null,
+    });
   });
 
   it('returns all statuses, filters other users, and sorts by time and identifier', async (): Promise<void> => {
@@ -308,7 +308,7 @@ describe('getReservationsByUser', (): void => {
     });
     await seedReservation({ userId: otherUserId });
 
-    const results = await getReservationsByUser(userId);
+    const { reservations: results } = await getReservationsByUser(userId, { limit: 50 });
     expect(results.map((result: ReservationResponse): string => result.id)).toEqual([
       earlierId,
       ...[pendingId, cancelledId].sort(),

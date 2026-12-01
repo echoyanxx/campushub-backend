@@ -81,9 +81,17 @@ npm run dev
 ```
 
 Open the Local URL printed by Vite. The development proxy connects `/api/v1` to
-the backend on port 3000. Use an existing student ID and resource in your database;
-this lab does not include authentication or a data-seeding endpoint. See the
-[client setup guide](client/README.md) for configuration and the booking flow.
+the backend on port 3000. The resource directory and health check are public.
+Reservation requests require an access token issued for an existing user by a
+trusted CampusHub operator or identity service. Enter that token under
+**Reservation access** in the client. [Client setup guide](client/README.md)
+
+Set `JWT_SECRET` only in the backend and trusted issuer environment. Use 32
+cryptographically random bytes encoded as unpadded base64url. The issuer signs
+short-lived `HS256` JWTs with those decoded bytes, issuer `campushub`, audience
+`campushub-api`, subject set to the user’s MongoDB ID, and an `exp` in Unix
+seconds. The backend verifies tokens issued externally and returns `503` on
+reservation routes if the signing key is unavailable. [Lab 10 security audit](docs/security-audit.md)
 
 ## Validation
 

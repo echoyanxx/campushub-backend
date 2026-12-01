@@ -42,7 +42,7 @@ const reservationSchema = new Schema<IReservation>(
 );
 
 reservationSchema.index({ resourceId: 1, status: 1, startTime: 1, endTime: 1 });
-reservationSchema.index({ userId: 1, startTime: 1 });
+reservationSchema.index({ userId: 1, startTime: 1, _id: 1 });
 
 export const Reservation: Model<IReservation> = mongoose.model<IReservation>(
   'Reservation',

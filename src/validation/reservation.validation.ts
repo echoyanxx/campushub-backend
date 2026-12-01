@@ -7,11 +7,20 @@ export const identifierSchema = z
 export const createReservationSchema = z
   .object({
     resourceId: identifierSchema,
-    userId: identifierSchema,
     startTime: z.iso.datetime({ offset: true }),
     endTime: z.iso.datetime({ offset: true }),
   })
   .strict();
+
+export const reservationPageSchema = z.strictObject({
+  after: identifierSchema.optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9]\d{0,2}$/)
+    .transform(Number)
+    .pipe(z.int().max(100))
+    .prefault('50'),
+});
 
 export const resourceQuerySchema = z
   .object({

@@ -11,16 +11,16 @@ import {
 import type { CreateReservationRequest, Reservation, Resource } from '../../shared/api';
 
 const originalFetch = globalThis.fetch;
+const accessToken = 'test-access-token';
 const userId = '507f1f77bcf86cd799439011';
 const resourceId = '507f1f77bcf86cd799439012';
 const reservationId = '507f1f77bcf86cd799439013';
 const payload: CreateReservationRequest = {
   resourceId,
-  userId,
   startTime: '2026-11-02T10:00:00Z',
   endTime: '2026-11-02T11:00:00Z',
 };
-const reservation: Reservation = { ...payload, id: reservationId, status: 'PENDING' };
+const reservation: Reservation = { ...payload, id: reservationId, userId, status: 'PENDING' };
 const resource: Resource = {
   id: resourceId,
   name: 'Library study room',
@@ -60,25 +60,40 @@ test('lists resources using the documented fields and optional filter', async ()
 
 test('posts the DTO as JSON and returns the pending reservation', async (): Promise<void> => {
   const requests = respondWith(reservation, 201);
-  assert.deepEqual(await createReservation(payload), reservation);
+  assert.deepEqual(await createReservation(payload, accessToken), reservation);
   assert.equal(requests[0]?.url, '/api/v1/reservations');
   assert.equal(requests[0]?.options.method, 'POST');
   assert.equal(new Headers(requests[0]?.options.headers).get('Content-Type'), 'application/json');
+  assert.equal(
+    new Headers(requests[0]?.options.headers).get('Authorization'),
+    `Bearer ${accessToken}`,
+  );
   assert.deepEqual(JSON.parse(String(requests[0]?.options.body)), payload);
 });
 
-test('uses the user path and permits an empty reservation list', async (): Promise<void> => {
-  const requests = respondWith([]);
-  assert.deepEqual(await fetchUserReservations(userId), []);
-  assert.equal(requests[0]?.url, `/api/v1/reservations/user/${userId}`);
+test('loads reservation pages for the bearer and passes the cursor', async (): Promise<void> => {
+  const emptyPage = { reservations: [], nextCursor: null };
+  const requests = respondWith(emptyPage);
+  assert.deepEqual(await fetchUserReservations(accessToken), emptyPage);
+  assert.deepEqual(await fetchUserReservations(accessToken, undefined, reservationId), emptyPage);
+  assert.equal(requests[0]?.url, '/api/v1/reservations/me');
+  assert.equal(requests[1]?.url, `/api/v1/reservations/me?after=${reservationId}`);
+  assert.equal(
+    new Headers(requests[0]?.options.headers).get('Authorization'),
+    `Bearer ${accessToken}`,
+  );
 });
 
 test('cancels with PATCH and no request body', async (): Promise<void> => {
   const cancelled: Reservation = { ...reservation, status: 'CANCELLED' };
   const requests = respondWith(cancelled);
-  assert.deepEqual(await cancelReservation(reservationId), cancelled);
+  assert.deepEqual(await cancelReservation(reservationId, accessToken), cancelled);
   assert.equal(requests[0]?.url, `/api/v1/reservations/${reservationId}/cancel`);
   assert.equal(requests[0]?.options.method, 'PATCH');
+  assert.equal(
+    new Headers(requests[0]?.options.headers).get('Authorization'),
+    `Bearer ${accessToken}`,
+  );
   assert.equal(requests[0]?.options.body, undefined);
 });
 
@@ -87,7 +102,7 @@ test('preserves the conflict status, code, and message for form banners', async 
     { code: 'DOUBLE_BOOKING', message: 'Resource is already reserved for this time slot.' },
     409,
   );
-  await assert.rejects(createReservation(payload), (error: unknown): boolean => {
+  await assert.rejects(createReservation(payload, accessToken), (error: unknown): boolean => {
     assert.ok(error instanceof ApiError);
     assert.equal(error.status, 409);
     assert.equal(error.code, 'DOUBLE_BOOKING');
@@ -98,7 +113,7 @@ test('preserves the conflict status, code, and message for form banners', async 
 
 test('preserves not-found errors', async (): Promise<void> => {
   respondWith({ code: 'RESERVATION_NOT_FOUND', message: 'Reservation not found.' }, 404);
-  await assert.rejects(cancelReservation(reservationId), {
+  await assert.rejects(cancelReservation(reservationId, accessToken), {
     status: 404,
     code: 'RESERVATION_NOT_FOUND',
   });
@@ -107,12 +122,14 @@ test('preserves not-found errors', async (): Promise<void> => {
 test('rejects invalid filters, identifiers, timestamps, and time ranges before sending', async (): Promise<void> => {
   const requests = respondWith(reservation);
   await assert.rejects(fetchResources('room'), { code: 'INVALID_REQUEST' });
-  await assert.rejects(fetchUserReservations('../resources'), { code: 'INVALID_REQUEST' });
-  await assert.rejects(cancelReservation(''), { code: 'INVALID_REQUEST' });
-  await assert.rejects(createReservation({ ...payload, startTime: 'tomorrow' }), {
+  await assert.rejects(fetchUserReservations(accessToken, undefined, '../resources'), {
     code: 'INVALID_REQUEST',
   });
-  await assert.rejects(createReservation({ ...payload, endTime: payload.startTime }), {
+  await assert.rejects(cancelReservation('', accessToken), { code: 'INVALID_REQUEST' });
+  await assert.rejects(createReservation({ ...payload, startTime: 'tomorrow' }, accessToken), {
+    code: 'INVALID_REQUEST',
+  });
+  await assert.rejects(createReservation({ ...payload, endTime: payload.startTime }, accessToken), {
     code: 'INVALID_TIME_RANGE',
   });
   assert.equal(requests.length, 0);
@@ -129,8 +146,8 @@ test('detects schema drift instead of returning incompatible resource props', as
     },
   ]);
   await assert.rejects(fetchResources(), { code: 'INVALID_RESPONSE' });
-  respondWith([{ ...reservation, status: 'ACTIVE' }]);
-  await assert.rejects(fetchUserReservations(userId), { code: 'INVALID_RESPONSE' });
+  respondWith({ reservations: [{ ...reservation, status: 'ACTIVE' }], nextCursor: null });
+  await assert.rejects(fetchUserReservations(accessToken), { code: 'INVALID_RESPONSE' });
   respondWith([{ ...resource, type: ['ROOM'] }]);
   await assert.rejects(fetchResources(), { code: 'INVALID_RESPONSE' });
 });
@@ -158,7 +175,9 @@ test('passes through abort signals and preserves cancellation', async (): Promis
     throw new DOMException('Aborted', 'AbortError');
   };
   await assert.rejects(fetchResources(undefined, controller.signal), { name: 'AbortError' });
-  await assert.rejects(fetchUserReservations(userId, controller.signal), { name: 'AbortError' });
+  await assert.rejects(fetchUserReservations(accessToken, controller.signal), {
+    name: 'AbortError',
+  });
 });
 
 test('bounds stalled requests and releases timeout timers after completion', async (context: TestContext): Promise<void> => {
@@ -193,7 +212,7 @@ test('propagates caller cancellation while a read is pending', async (): Promise
         once: true,
       });
     });
-  const pending = assert.rejects(fetchUserReservations(userId, controller.signal), {
+  const pending = assert.rejects(fetchUserReservations(accessToken, controller.signal), {
     name: 'AbortError',
   });
   controller.abort();

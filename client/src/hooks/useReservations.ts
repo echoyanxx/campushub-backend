@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { cancelReservation, fetchUserReservations } from '../api/campushubApi';
 import type { Reservation } from '../../../shared/api';
-import { activeReservationsForUser } from '../utils/reservations';
+import { activeReservations } from '../utils/reservations';
 import { getErrorMessage } from '../utils/errorMessage.ts';
 
 interface ReservationState {
@@ -11,11 +11,16 @@ interface ReservationState {
   actionError: string | null;
   success: string | null;
   cancellingId: string | null;
+  hasMore: boolean;
+  loadMore: () => void;
   refresh: () => void;
   cancel: (reservationId: string) => Promise<void>;
 }
 
-export const useReservations = (userId: string | null, refreshKey: number): ReservationState => {
+export const useReservations = (
+  accessToken: string | null,
+  refreshKey: number,
+): ReservationState => {
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -23,6 +28,8 @@ export const useReservations = (userId: string | null, refreshKey: number): Rese
   const [success, setSuccess] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [revision, setRevision] = useState<number>(0);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const pageRequest = useRef<AbortController | null>(null);
   const pending = useRef<boolean>(false);
   const mounted = useRef<boolean>(false);
 
@@ -33,30 +40,50 @@ export const useReservations = (userId: string | null, refreshKey: number): Rese
     };
   }, []);
 
+  const loadPage = useCallback(
+    (after?: string): void => {
+      if (!accessToken) return;
+      pageRequest.current?.abort();
+      const controller = new AbortController();
+      pageRequest.current = controller;
+      const load = async (): Promise<void> => {
+        setLoading(true);
+        setLoadError(null);
+        try {
+          const result = await fetchUserReservations(accessToken, controller.signal, after);
+          if (controller.signal.aborted) return;
+          const page = activeReservations(result.reservations);
+          setReservations((previous: Reservation[]): Reservation[] =>
+            after ? [...previous, ...page] : page,
+          );
+          setNextCursor(result.nextCursor);
+        } catch (failure: unknown) {
+          if (!controller.signal.aborted)
+            setLoadError(getErrorMessage(failure, 'Unable to load your bookings.'));
+        } finally {
+          if (!controller.signal.aborted) {
+            pageRequest.current = null;
+            setLoading(false);
+          }
+        }
+      };
+      void load();
+    },
+    [accessToken],
+  );
+
   useEffect((): (() => void) => {
-    const controller = new AbortController();
-    const load = async (): Promise<void> => {
-      if (!userId) return;
-      setLoading(true);
-      setLoadError(null);
-      try {
-        const result = await fetchUserReservations(userId, controller.signal);
-        if (!controller.signal.aborted) setReservations(activeReservationsForUser(result, userId));
-      } catch (failure: unknown) {
-        if (!controller.signal.aborted)
-          setLoadError(getErrorMessage(failure, 'Unable to load your bookings.'));
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    };
-    void load();
-    return (): void => controller.abort();
-  }, [userId, refreshKey, revision]);
+    loadPage();
+    return (): void => pageRequest.current?.abort();
+  }, [loadPage, refreshKey, revision]);
 
   const refresh = (): void => setRevision((value: number): number => value + 1);
+  const loadMore = (): void => {
+    if (nextCursor && !pageRequest.current && !pending.current) loadPage(nextCursor);
+  };
 
   const cancel = async (reservationId: string): Promise<void> => {
-    if (pending.current || loading || !userId) return;
+    if (pending.current || pageRequest.current || !accessToken) return;
     if (!reservations.some((reservation: Reservation): boolean => reservation.id === reservationId))
       return;
     pending.current = true;
@@ -64,15 +91,10 @@ export const useReservations = (userId: string | null, refreshKey: number): Rese
     setActionError(null);
     setSuccess(null);
     try {
-      const cancelled = await cancelReservation(reservationId);
+      const cancelled = await cancelReservation(reservationId, accessToken);
       if (!mounted.current) return;
       setReservations((previous: Reservation[]): Reservation[] =>
-        activeReservationsForUser(
-          previous.map((reservation: Reservation): Reservation =>
-            reservation.id === cancelled.id ? cancelled : reservation,
-          ),
-          userId,
-        ),
+        previous.filter((reservation: Reservation): boolean => reservation.id !== cancelled.id),
       );
       setSuccess('Reservation cancelled. The time slot is now free.');
       refresh();
@@ -87,5 +109,16 @@ export const useReservations = (userId: string | null, refreshKey: number): Rese
     }
   };
 
-  return { reservations, loading, loadError, actionError, success, cancellingId, refresh, cancel };
+  return {
+    reservations,
+    loading,
+    loadError,
+    actionError,
+    success,
+    cancellingId,
+    hasMore: nextCursor !== null,
+    loadMore,
+    refresh,
+    cancel,
+  };
 };

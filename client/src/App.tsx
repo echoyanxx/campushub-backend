@@ -5,7 +5,6 @@ import { BookingForm } from './components/BookingForm';
 import { ResourceList } from './components/ResourceList';
 import { UserReservations } from './components/UserReservations';
 import { useResources } from './hooks/useResources';
-import { isStudentId } from './utils/bookingValidation';
 import shared from './components/Reservation.module.css';
 import styles from './App.module.css';
 
@@ -13,22 +12,32 @@ export const App = (): ReactElement => {
   const [resourceRefreshKey, setResourceRefreshKey] = useState<number>(0);
   const [bookingRefreshKey, setBookingRefreshKey] = useState<number>(0);
   const [selectedResourceId, setSelectedResourceId] = useState<string | null>(null);
-  const [studentDraft, setStudentDraft] = useState<string>('');
-  const [userId, setUserId] = useState<string | null>(null);
-  const [studentError, setStudentError] = useState<string | null>(null);
+  const [tokenDraft, setTokenDraft] = useState<string>('');
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [sessionVersion, setSessionVersion] = useState<number>(0);
+  const [tokenError, setTokenError] = useState<string | null>(null);
   const { resources, loading, error } = useResources(undefined, resourceRefreshKey);
   const selectedResource =
     resources.find((resource: Resource): boolean => resource.id === selectedResourceId) ?? null;
 
-  const setStudent = (event: SubmitEvent<HTMLFormElement>): void => {
+  const useToken = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    const value = studentDraft.trim();
-    if (!isStudentId(value)) {
-      setStudentError('Enter the 24-character ID of an existing student.');
+    const value = tokenDraft.trim();
+    if (!value) {
+      setTokenError('Enter your reservation access token.');
       return;
     }
-    setStudentError(null);
-    setUserId(value.toLowerCase());
+    setTokenError(null);
+    setTokenDraft('');
+    setAccessToken(value);
+    setSessionVersion((value: number): number => value + 1);
+  };
+
+  const clearToken = (): void => {
+    setAccessToken(null);
+    setTokenDraft('');
+    setTokenError(null);
+    setSessionVersion((value: number): number => value + 1);
   };
 
   const handleBooked = (_reservation: Reservation): void => {
@@ -53,37 +62,36 @@ export const App = (): ReactElement => {
           Find spaces and tools for studying, creating, and working together.
         </p>
         <section className={shared.panel} aria-labelledby="student-title">
-          <h2 id="student-title">Current student</h2>
-          <p className={shared.hint}>
-            Use your existing student ID to book resources and view your reservations.
-          </p>
-          <form className={styles.studentForm} onSubmit={setStudent} noValidate>
-            <label htmlFor="student-id">Student ID</label>
+          <h2 id="student-title">Reservation access</h2>
+          <p className={shared.hint}>Enter the access token issued for your CampusHub account.</p>
+          <form className={styles.studentForm} onSubmit={useToken} noValidate>
+            <label htmlFor="access-token">Access token</label>
             <input
-              id="student-id"
-              type="text"
-              value={studentDraft}
+              id="access-token"
+              type="password"
+              value={tokenDraft}
+              maxLength={4096}
               required
               spellCheck={false}
               autoComplete="off"
-              aria-invalid={Boolean(studentError)}
-              aria-describedby={studentError ? 'student-error' : undefined}
+              aria-invalid={Boolean(tokenError)}
+              aria-describedby={tokenError ? 'token-error' : undefined}
               onChange={(event: ChangeEvent<HTMLInputElement>): void => {
-                setStudentDraft(event.target.value);
-                setStudentError(null);
+                setTokenDraft(event.target.value);
+                setTokenError(null);
               }}
             />
-            <button type="submit">Set student</button>
+            <button type="submit">Use access token</button>
           </form>
-          {studentError && (
-            <p id="student-error" className={shared.error} role="alert">
-              {studentError}
+          {tokenError && (
+            <p id="token-error" className={shared.error} role="alert">
+              {tokenError}
             </p>
           )}
-          {userId && (
-            <p className={shared.hint} role="status">
-              Current student: <code>{userId}</code>
-            </p>
+          {accessToken && (
+            <button type="button" onClick={clearToken}>
+              Clear access token
+            </button>
           )}
         </section>
         <div className={styles.workspace}>
@@ -95,9 +103,19 @@ export const App = (): ReactElement => {
             onRefresh={(): void => setResourceRefreshKey((value: number): number => value + 1)}
             onSelectResource={(resource: Resource): void => setSelectedResourceId(resource.id)}
           />
-          <BookingForm resource={selectedResource} userId={userId} onBooked={handleBooked} />
+          <BookingForm
+            key={sessionVersion}
+            resource={selectedResource}
+            accessToken={accessToken}
+            onBooked={handleBooked}
+          />
         </div>
-        <UserReservations userId={userId} resources={resources} refreshKey={bookingRefreshKey} />
+        <UserReservations
+          key={sessionVersion}
+          accessToken={accessToken}
+          resources={resources}
+          refreshKey={bookingRefreshKey}
+        />
       </main>
       <footer className={styles.footer}>CampusHub · Built for campus life</footer>
     </div>

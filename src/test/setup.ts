@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import * as os from 'node:os';
 import mongoose from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -8,6 +8,8 @@ import User from '../models/User';
 
 let replicaSet: MongoMemoryReplSet | undefined;
 let connected = false;
+
+process.env.JWT_SECRET = randomBytes(32).toString('base64url');
 
 beforeAll(async (): Promise<void> => {
   let uri = process.env.MONGODB_TEST_URI;
