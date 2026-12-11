@@ -2,20 +2,20 @@
 
 - **Audit date** · December 11, 2026
 - **Baseline** · `d00aa1f` on `main`, plus the Lab 12 test and deployment changes
-- **Environment** · macOS, Node 24.21.0, npm 11.19.0, Docker Compose 5.0.2
+- **Environment** · macOS, Node 24.24.0 and npm 11.21.3 for the final local test rerun, Docker Compose 5.0.2 for the container audit
 
 ## Results
 
-| Requirement                              | Result           | Evidence                                                                                                                                                            |
-| ---------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Express layer isolation                  | Pass             | Routes map middleware and controllers. Controllers validate inputs and shape HTTP responses. Services own booking rules and call Mongoose models.                   |
-| Typed React integration                  | Pass             | Components and hooks consume shared wire DTOs. The API module owns HTTP calls and runtime response checks.                                                          |
-| Full test suite                          | Pass             | Root `npm test` ran 148 Jest tests, 20 client unit tests, and 9 Playwright cases, with zero failures.                                                               |
-| Coverage above 80%                       | Pass for backend | 89.23% statements, 93.93% branches, 83.33% functions, and 89.40% lines. Client and E2E runs report test counts.                                                     |
-| Secret externalization                   | Verified locally | The inspected images declare no secret environment values. Database and signing credentials are supplied to the backend at runtime. Hosted settings remain pending. |
-| Dependency security gate                 | Pass locally     | Both full audits passed the high-severity gate. Both production-only audits returned zero findings.                                                                 |
-| Production image build and local startup | Pass             | Both images built with Compose. MongoDB, Express, and Nginx reached healthy status, and local smoke checks passed.                                                  |
-| Live production availability             | Unverified       | Render and Vercel configurations are ready. Public origins and hosted checks remain pending.                                                                        |
+| Requirement                              | Result           | Evidence                                                                                                                                                                   |
+| ---------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Express layer isolation                  | Pass             | Routes map middleware and controllers. Controllers validate inputs and shape HTTP responses. Services own booking rules and call Mongoose models.                          |
+| Typed React integration                  | Pass             | Components and hooks consume shared wire DTOs. The API module owns HTTP calls and runtime response checks.                                                                 |
+| Full test suite                          | Pass             | Root `npm test` ran 148 Jest tests, 20 client unit tests, and 9 Playwright cases, with zero failures.                                                                      |
+| Coverage above 80%                       | Pass for backend | 89.23% statements, 93.93% branches, 83.33% functions, and 89.40% lines. Client and E2E runs report test counts.                                                            |
+| Secret externalization                   | Pass             | The inspected images declare no secret environment values. Render receives the database URI and signing key at runtime. The Vercel project has zero environment variables. |
+| Dependency security gate                 | Pass locally     | Both full audits passed the high-severity gate. Both production-only audits returned zero findings.                                                                        |
+| Production image build and local startup | Pass             | Both images built with Compose. MongoDB, Express, and Nginx reached healthy status, and local smoke checks passed.                                                         |
+| Live production availability             | Pass             | The public Vercel frontend and Render API returned HTTP 200. Chromium completed the reservation workflow through the same-origin rewrite.                                  |
 
 ## Architecture and contract
 
@@ -52,4 +52,14 @@ The baseline GitHub Actions run succeeded on `d00aa1f`. That run covered backend
 - Local Chromium rendered the seeded resource through the built frontend's same-origin proxy. Proxy requests verified liveness, a filtered directory response, HTTP 401 without a token, HTTP 201 on booking, owner history, HTTP 409 on overlap, HTTP 404 for another user's cancellation attempt, successful owner cancellation, and successful rebooking. The rehearsal used an isolated local database.
 - The runbook's seed and token commands created two demo accounts and authenticated both against the containerized API.
 
-The remaining production checks require the actual Vercel and Render origins, an Atlas database provisioned for the service, and an authorized test account. [Deployment and hosted verification steps](deployment.md)
+## Hosted verification
+
+On December 11, 2026, the Atlas CLI confirmed the `campushub` cluster was an available Free M0 replica set in AWS Oregon. An authenticated database check verified the demo room and two synthetic students. The application database user has `readWrite` on `campushub` and is scoped to that cluster. The two Render egress entries remain in the Atlas access list after removal of the temporary local verification entry.
+
+Render marked revision `a8d635c68b9a20c4b73747073c0d9113992af1e0` live on the Free Docker service. HTTPS smoke checks verified API health, the seeded room, unauthenticated history returning HTTP 401 with `Cache-Control: no-store`, authenticated booking and owner history, overlap rejection with HTTP 409, cross-user cancellation rejection with HTTP 404, and successful owner cancellation and rebooking. Both smoke-test bookings were cancelled. [Public API health](https://campushub-api-y15l.onrender.com/api/v1/health)
+
+Vercel marked the Hobby production deployment ready from a CLI upload of the committed client and shared declarations at the same revision. The Vercel project has a published `/api/v1/:path*` rewrite to Render with external rewrite caching disabled. The production homepage, proxied health endpoint, and filtered Atlas-backed resource list returned HTTP 200. [Public frontend](https://campushub-alpha-rosy.vercel.app), [same-origin API health](https://campushub-alpha-rosy.vercel.app/api/v1/health)
+
+In two separate Chromium sessions, the first demo student booked the room (HTTP 201) and saw it in **My Bookings**. The second student could not see the first student's booking and saw the conflict banner on an overlapping request (HTTP 409). The owner cancelled the booking (HTTP 200), and it disappeared from the active list. A tokenless request through Vercel returned HTTP 401 and `Cache-Control: no-store`.
+
+Provider settings confirmed Vercel **Hobby**, Render **Free**, and MongoDB Atlas **Free M0**. All Part 1 requirements passed. [Deployment and hosted verification steps](deployment.md)

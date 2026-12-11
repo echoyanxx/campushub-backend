@@ -1,6 +1,6 @@
 # Deploy CampusHub on Vercel, Render, and MongoDB Atlas
 
-Vercel serves the React build and forwards same-origin `/api/v1` requests to Render. Render runs the Express Docker image and connects to an Atlas replica set. MongoDB and the token signing key are backend-only. Public URLs and hosted acceptance results are pending.
+Vercel serves the React build and rewrites same-origin `/api/v1` requests to the Render API. Render runs the Express Docker image against an Atlas replica set. MongoDB and the token signing key are backend-only. The system audit records the verified origins, hosting tiers, and hosted browser checks. [Hosted verification](lab12-system-audit.md#hosted-verification)
 
 ## Rehearse locally with Docker Compose
 
@@ -36,8 +36,10 @@ Open `http://127.0.0.1:8080`. Set `CAMPUSHUB_WEB_PORT` before startup if 8080 is
 
 1. In Vercel, import the same GitHub repository and set **Root Directory** to `client`. Under the project's settings, enable **Include source files outside of the Root Directory in the Build Step** so TypeScript can resolve `shared/api.d.ts` from the repository root.
 2. Select Node.js 24.x. The checked-in `client/vercel.json` selects Vite, uses `npm ci` and `npm run build`, and publishes `dist`. Set `VITE_API_BASE_URL` to `/api/v1` for Production, or use the client's identical default. Keep `MONGODB_URI` and `JWT_SECRET` out of Vercel.
-3. Once the React build is deployed, open the project's **CDN → Routing** page and add a **Rewrite** rule. Choose path-to-regexp syntax, source `/api/v1/:path*`, and destination `https://<actual-render-host>/api/v1/:path*`. Replace the placeholder with the Render hostname, preserve the path suffix, and publish the rule. If the dashboard displays a numbered capture in the template, the corresponding destination is `https://<actual-render-host>/api/v1/$1`. Apply the rule to all HTTP methods and leave rewrite caching disabled for reservation requests.
+3. Open the project's **CDN → Routing** page and add a **Rewrite** rule. Choose path-to-regexp syntax, source `/api/v1/:path*`, and destination `https://<actual-render-host>/api/v1/:path`. Replace the placeholder with the Render hostname, apply the rule to all HTTP methods, and publish it. Leave external rewrite caching disabled.
 4. Open the Vercel production origin. Confirm the browser's requests stay on that origin and receive JSON from `/api/v1`. The rewrite forwards the request to Render without making browser requests cross-origin. [Vercel monorepo settings](https://vercel.com/docs/monorepos/monorepo-faq), [Vercel external rewrite rule](https://vercel.com/templates/cdn/add-api-external-origin-routing-rule)
+
+The verified deployment used a CLI upload of the committed `client/` and `shared/` directories. To enable Vercel deployments directly from GitHub, first connect the GitHub account to Vercel. [Vercel login connections](https://vercel.com/docs/accounts/create-an-account#login-methods-and-connections)
 
 ## 4. Provision the demo resource and test users
 
@@ -90,6 +92,17 @@ console.log([signedInput, signature].join('.'));
 NODE
 unset JWT_SECRET CAMPUSHUB_DEMO_USER_ID
 ```
+
+### Use the demo accounts for the screencast
+
+On the deployment Mac, the local demo-token helper reads the signing key from macOS Keychain and copies a fresh 15-minute access token to the clipboard. Run the first command and paste the token under **Reservation access → Access token** in one browser session. Click **Use access token**, then run the second command and repeat in a separate browser profile or private window.
+
+```sh
+node "$HOME/.local/bin/campushub-demo-token.mts" a
+node "$HOME/.local/bin/campushub-demo-token.mts" b
+```
+
+Sign in before recording. With Demo A, book **Lab 12 Demo Room** and show the entry in **My Bookings**. With Demo B, request the same time slot and show the conflict. Cancel Demo A's booking after the demonstration. [Open production CampusHub](https://campushub-alpha-rosy.vercel.app)
 
 ## 5. Verify both public origins
 

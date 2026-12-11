@@ -2,7 +2,7 @@
 
 **Prepared December 11, 2026** · Audited baseline `d00aa1f` with Lab 12 test orchestration
 
-CampusHub lets students find campus rooms, equipment, and labs, request a reservation, and manage their own bookings. The local system passed **177 tests** across backend, client, and browser suites. Backend coverage measured **89.23% statements** and **93.93% branches**. Both production images built and passed local Docker Compose smoke tests. Both npm high-severity gates passed after the test MongoDB dependency upgrade. Hosted acceptance and the production screencast remain pending. [System audit](lab12-system-audit.md)
+CampusHub lets students find campus rooms, equipment, and labs, request a reservation, and manage their own bookings. The local system passed **177 tests** across backend, client, and browser suites. Backend coverage measured **89.23% statements** and **93.93% branches**. Both production images passed local Docker Compose smoke tests. The public Vercel frontend and Render API passed hosted browser and API tests against Atlas. The production screencast remains to be recorded. [System audit](lab12-system-audit.md)
 
 ## System ownership
 
@@ -29,17 +29,17 @@ For a production build rehearsal, start the local Compose stack and seed a demo 
 
 ## Production acceptance
 
-| Open item     | Evidence needed for sign-off                                                                                                                                                                                                  |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hosted system | Deploy the same Git revision to Vercel and Render, connect Render to Atlas, and publish the Vercel `/api/v1` rewrite. Record the public origins and verify health, filtered resources, and the booking flow on those origins. |
-| Environment   | Set `MONGODB_URI` and `JWT_SECRET` in Render, allowlist its outbound ranges in Atlas, and verify that the Vercel project contains only public API configuration.                                                              |
-| Screencast    | Record the five-minute walkthrough once a live URL, test account, and test resource are available.                                                                                                                            |
+| Area            | Evidence                                                                                                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Hosted frontend | The public browser test verified the catalog, booking, active history, overlap rejection, and cancellation through the Vercel rewrite. [Frontend](https://campushub-alpha-rosy.vercel.app) |
+| Environment     | Render holds `MONGODB_URI` and `JWT_SECRET` as runtime configuration. Atlas allows the two Render outbound ranges. Vercel has zero environment variables configured.                       |
+| Screencast      | Record the walkthrough using the seeded demo room and two short-lived demo sessions. [Demo access](deployment.md#use-the-demo-accounts-for-the-screencast)                                 |
 
 For incident triage, first check `/api/v1/health`, then `/api/v1/resources`. If browsing works and reservation calls return `503 AUTH_UNAVAILABLE`, check the backend signing configuration. If create calls fail while reads work, verify the database is a replica set or sharded cluster and inspect provider logs for connection or transaction failures. [Cloud deployment runbook](deployment.md), [API error contract](openapi.yaml), [backend startup](../src/server.ts)
 
 ## Five-minute screencast outline
 
-The recording is pending access to the production system. Prepare a dedicated resource, an unused time window, and two signed-in test sessions so the conflict can be shown without recording token entry or exposing credentials.
+Use the production frontend with **Lab 12 Demo Room**, an unused time window, and two test sessions signed in before recording. [Demo access](deployment.md#use-the-demo-accounts-for-the-screencast)
 
 | Time      | On screen                                                            | Talk track                                                                                                                                        |
 | --------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
