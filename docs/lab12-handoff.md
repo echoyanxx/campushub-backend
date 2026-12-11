@@ -39,15 +39,16 @@ For incident triage, first check `/api/v1/health`, then `/api/v1/resources`. If 
 
 ## Five-minute screencast outline
 
-Use the production frontend with **Lab 12 Demo Room**, an unused time window, and two test sessions signed in before recording. [Demo access](deployment.md#use-the-demo-accounts-for-the-screencast)
+Use the production frontend with **Lab 12 Demo Room**, an unused time window, and two test sessions signed in before recording. [Pre-recording checklist](lab12-screencast-script.md#pre-recording-checklist), [timed English speaking script](lab12-screencast-script.md)
 
-| Time      | On screen                                                            | Talk track                                                                                                                                        |
-| --------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0:00–0:35 | Hosted CampusHub URL and resource directory                          | Introduce who uses CampusHub and what the resource directory gives students.                                                                      |
-| 0:35–1:25 | Filter to study rooms and request a booking                          | Show the selected room and time, then the pending booking in the student's dashboard.                                                             |
-| 1:25–2:15 | Second session requests the same slot. First session cancels.        | Show the overlap message and HTTP 409. Explain that the backend enforces the rule even across users and releases the slot when the owner cancels. |
-| 2:15–3:05 | Route, controller, service, and shared DTO                           | Trace the request from the typed React API adapter through validation to the reservation transaction.                                             |
-| 3:05–4:15 | `.cursorrules`, the Lab 6 diff, the failed Actions run, and patch PR | Explain how one shared rule file and scoped context guided changes. Show where automated repair stops for human review.                           |
-| 4:15–5:00 | Test summary, deployment revision, health and resource checks        | State the 177 passing tests and backend coverage. Show the production evidence actually verified for the recorded revision.                       |
+| Time      | On screen                                             | Talk track                                                                                                                                                                                 |
+| --------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0:00–0:25 | Production URL and resource directory                 | Introduce CampusHub and the demo room. Both demo sessions use the public app.                                                                                                              |
+| 0:25–1:00 | Demo A requests a slot, then opens My Bookings        | Show the selected time, success banner, and active booking with Pending status.                                                                                                            |
+| 1:00–2:00 | Demo B requests the same slot, then Demo A cancels    | Show the conflict alert, Demo B's active bookings, and the removal of Demo A's booking after cancellation.                                                                                 |
+| 2:00–2:45 | `.cursorrules` and `AGENTS.md` in the IDE             | Explain the shared rules file, source-first context, and the route, controller, service, and model boundaries.                                                                             |
+| 2:45–4:00 | Lab 4 steering log and reservation service in the IDE | Show the guessed MongoDB path, the outdated update option, and the recorded review prompt. Explain what evidence it asked for and show the transaction that protects overlapping bookings. |
+| 4:00–4:20 | Passing Actions run for the deployed revision         | Show passing backend and dependency security jobs. Explain that the repair job activates on a failed Jest step.                                                                            |
+| 4:20–5:00 | Terminal running root `npm test`                      | Show Jest, client unit tests, and the Playwright results. Summarize the total and backend coverage from the run.                                                                           |
 
-[Prompt trajectory](prompt-trajectory-report.md), [failed CI example](https://github.com/echoyanxx/campushub-backend/actions/runs/44028497029), [review PR](https://github.com/echoyanxx/campushub-backend/pull/2)
+[Prompt trajectory](prompt-trajectory-report.md), [passing deployment CI](https://github.com/echoyanxx/campushub-backend/actions/runs/48855165361), [failed CI example](https://github.com/echoyanxx/campushub-backend/actions/runs/44028497029), [review PR](https://github.com/echoyanxx/campushub-backend/pull/2)
