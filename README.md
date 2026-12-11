@@ -123,6 +123,6 @@ recovery, cancellation, and error states. Frontend code and dependencies stay in
 - [Production Render API health](https://campushub-api-y15l.onrender.com/api/v1/health)
 - [Demo account setup for the screencast](docs/deployment.md#use-the-demo-accounts-for-the-screencast)
 - [System and codebase audit](docs/lab12-system-audit.md)
-- [Prompt trajectory log](docs/lab12-prompt-trajectory.md)
+- [Part 2 prompt trajectory report](docs/prompt-trajectory-report.md)
 - [Executive handoff and screencast outline](docs/lab12-handoff.md)
 - [Docker Compose and cloud deployment runbook](docs/deployment.md)

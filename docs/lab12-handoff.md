@@ -50,4 +50,4 @@ Use the production frontend with **Lab 12 Demo Room**, an unused time window, an
 | 3:05–4:15 | `.cursorrules`, the Lab 6 diff, the failed Actions run, and patch PR | Explain how one shared rule file and scoped context guided changes. Show where automated repair stops for human review.                           |
 | 4:15–5:00 | Test summary, deployment revision, health and resource checks        | State the 177 passing tests and backend coverage. Show the production evidence actually verified for the recorded revision.                       |
 
-[Prompt trajectory](lab12-prompt-trajectory.md), [failed CI example](https://github.com/echoyanxx/campushub-backend/actions/runs/44028497029), [review PR](https://github.com/echoyanxx/campushub-backend/pull/2)
+[Prompt trajectory](prompt-trajectory-report.md), [failed CI example](https://github.com/echoyanxx/campushub-backend/actions/runs/44028497029), [review PR](https://github.com/echoyanxx/campushub-backend/pull/2)
