@@ -64,7 +64,7 @@ Keep each layer in its dedicated files:
 - Skip dependency trees, lockfiles, builds, coverage, generated API output, historical
   logs, and bundle maps. Do not load past lab reports unless the task needs them.
 - Run relevant validation before claiming completion. Backend: `npm run typecheck`,
-  `npm run build`, `npm run lint`; reservation integration tests: `npm test` (Jest
+  `npm run build`, `npm run lint`; backend tests: `npm run test:backend` (Jest
   and Supertest). `src/test/setup.ts` starts an in-memory MongoDB replica set by
   default; set `MONGODB_TEST_URI` to use an existing replica set instead. Each suite
   uses a unique database, clears documents between tests, and drops only its own
@@ -77,6 +77,9 @@ Keep each layer in its dedicated files:
   including startup/configuration and excluding tests/helpers. Global statement
   and branch coverage must each reach 80%.
 - For frontend changes, run typecheck, build, lint, and `npm test` from `client/`.
+- From the root, `npm test` runs backend Jest with coverage, client unit tests,
+  and Playwright E2E. Install dependencies in both packages and the three
+  Playwright browsers before running it.
 - Keep commits/diffs focused. Summarize what changed, why, how these rules were
   respected, and validation results. Update this file when architecture evolves.
 
@@ -92,3 +95,13 @@ Keep each layer in its dedicated files:
   a patch PR. Never auto-merge. Skip fork PRs and recursive auto-heal branches.
 - Configure API credentials as Actions secrets, scoped to the model step. See
   `docs/auto-healing-ci.md` for setup and review instructions.
+
+## Deployment
+
+- The root `Dockerfile` builds the Render API. `client/vercel.json` builds the
+  Vite client with access to the shared declarations.
+- `compose.yaml` rehearses the production builds locally against an isolated
+  MongoDB replica set. Its frontend proxy and Vercel both keep `/api/v1` on the
+  browser's origin.
+- Keep database credentials and signing keys in the backend runtime
+  environment. Never put them in build arguments or browser settings.

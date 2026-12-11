@@ -1,8 +1,4 @@
-export interface HealthStatus {
-  status: 'ok';
-  service: string;
-  timestamp: string;
-}
+import type { HealthStatus } from '../../shared/api';
 
 export const getHealthStatus = (): HealthStatus => ({
   status: 'ok',

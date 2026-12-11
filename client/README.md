@@ -92,10 +92,10 @@ npm run build
 
 Tests use Node's built-in runner with mocked fetch and require no database. The
 production bundle is written to `client/dist/`. Vite's proxy is development-only:
-serve production `/api/v1` through the same origin's reverse proxy, or configure
-`VITE_API_BASE_URL` at build time and arrange CORS on the API host. Only public
-configuration belongs in `VITE_` variables. `npm run preview` serves the bundle
-for inspection and does not provide the development API proxy.
+the Vercel deployment uses a same-origin `/api/v1` rewrite to Render. Only
+public configuration belongs in `VITE_` variables. `npm run preview` serves the
+bundle for inspection and does not provide the development API proxy.
+[Vercel setup](../docs/deployment.md#3-deploy-the-react-client-to-vercel)
 
 ## Playwright E2E tests
 
@@ -103,7 +103,7 @@ Install the root and client dependencies, then from `client/` run:
 
 ```sh
 npx playwright install chromium firefox webkit
-npx playwright test
+npm run test:e2e
 ```
 
 Playwright starts Vite at `http://127.0.0.1:5173` and Express at

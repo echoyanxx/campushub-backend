@@ -6,6 +6,18 @@ info:
 servers:
   - url: http://localhost:3000/api/v1
 paths:
+  /health:
+    get:
+      summary: Check API process liveness
+      operationId: getHealth
+      responses:
+        '200':
+          description: The API process is serving requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+
   /resources:
     get:
       summary: List campus resources
@@ -259,6 +271,19 @@ components:
           schema:
             $ref: '#/components/schemas/ReservationPage'
   schemas:
+    HealthStatus:
+      type: object
+      required: [status, service, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        service:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
     Identifier:
       type: string
       pattern: '^[a-fA-F0-9]{24}$'

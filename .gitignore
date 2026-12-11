@@ -1,7 +1,8 @@
 node_modules/
 dist/
 .env
-.env.local
+.env.*
+!.env.example
 coverage/
 /client/test-results/
 .DS_Store

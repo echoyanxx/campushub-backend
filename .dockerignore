@@ -1,0 +1,11 @@
+.git
+**/.env*
+**/.npmrc
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+**/*.log

@@ -1,0 +1,70 @@
+services:
+  mongo:
+    image: mongo:8.0
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all']
+    networks: [database]
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - |
+          try {
+            quit(rs.status().myState === 1 ? 0 : 1);
+          } catch (error) {
+            if (error.code === 94) {
+              rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] });
+            }
+            quit(1);
+          }
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  api:
+    build: .
+    networks: [default, database]
+    environment:
+      PORT: '3000'
+      MONGODB_URI: mongodb://mongo:27017/campushub?replicaSet=rs0
+      JWT_SECRET: ${JWT_SECRET:?Provide a 32-byte base64url signing key in the environment}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/api/v1/health').then(response => { if (!response.ok) process.exit(1); }).catch(() => process.exit(1))
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 5s
+
+  web:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    ports:
+      - '127.0.0.1:${CAMPUSHUB_WEB_PORT:-8080}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/api/v1/health']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+networks:
+  database:
+    internal: true
+
+volumes:
+  mongo-data:

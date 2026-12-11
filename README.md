@@ -96,12 +96,30 @@ reservation routes if the signing key is unavailable. [Lab 10 security audit](do
 ## Validation
 
 Run `npm run typecheck`, `npm run build`, and `npm run lint` in both the repository
-root and `client/`. Run `npm test` in `client/` for the API and state regression
-tests. Backend `npm test` uses Jest and starts an isolated in-memory replica set
-automatically. Run `npx jest --coverage` for the backend coverage audit; both global
-statement and branch coverage must reach 80%.
+root and `client/`. Run the full test suite from the root after installing both
+packages and the Playwright browsers:
+
+```sh
+npm ci
+npm ci --prefix client
+npm --prefix client exec -- playwright install chromium firefox webkit
+npm test
+```
+
+The root command runs Jest with backend coverage, the client API and state tests,
+and Playwright in Chromium, Firefox, and WebKit. Jest and Playwright start
+temporary MongoDB replica sets. Playwright also needs ports 3001 and 5173 free.
+Use `npm run test:backend -- --coverage` to run Jest alone. Global backend
+statement and branch coverage must each reach 80%.
 
 The Lab 5 audit records 20 passing client tests, 57 passing backend integration
 tests, and browser verification of a real `409 DOUBLE_BOOKING` response, form
 recovery, cancellation, and error states. Frontend code and dependencies stay in
 `client/`; backend routes, controllers, services, and models retain their layering.
+
+## Lab 12 capstone
+
+- [System and codebase audit](docs/lab12-system-audit.md)
+- [Prompt trajectory log](docs/lab12-prompt-trajectory.md)
+- [Executive handoff and screencast outline](docs/lab12-handoff.md)
+- [Docker Compose and cloud deployment runbook](docs/deployment.md)

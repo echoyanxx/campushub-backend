@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          npm test -- --coverage 2>&1 | tee test-results.log
+          npm run test:backend -- --coverage 2>&1 | tee test-results.log
 
       - name: Preserve Jest failure output
         if: ${{ failure() && steps.tests.outcome == 'failure' }}
@@ -140,7 +140,7 @@ jobs:
           npm run lint
           npm run typecheck
           npm run build
-          npm test -- --coverage
+          npm run test:backend -- --coverage
           git diff --check
 
       - name: Commit patch and open a review PR
