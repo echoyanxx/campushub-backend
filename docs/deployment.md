@@ -85,7 +85,8 @@ if (key.length !== 32 || key.toString('base64url') !== secret || !/^[a-f0-9]{24}
 }
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const header = encode({ alg: 'HS256', typ: 'JWT' });
-const claims = encode({ sub, iss: 'campushub', aud: 'campushub-api', exp: Math.floor(Date.now() / 1000) + 900 });
+const demoTokenLifetimeSeconds = 2 * 60 * 60;
+const claims = encode({ sub, iss: 'campushub', aud: 'campushub-api', exp: Math.floor(Date.now() / 1000) + demoTokenLifetimeSeconds });
 const signedInput = [header, claims].join('.');
 const signature = createHmac('sha256', key).update(signedInput).digest('base64url');
 console.log([signedInput, signature].join('.'));
@@ -95,7 +96,7 @@ unset JWT_SECRET CAMPUSHUB_DEMO_USER_ID
 
 ### Use the demo accounts for the screencast
 
-On the deployment Mac, the local demo-token helper reads the signing key from macOS Keychain and copies a fresh 15-minute access token to the clipboard. Run the first command and paste the token under **Reservation access → Access token** in one browser session. Click **Use access token**, then run the second command and repeat in a separate browser profile or private window.
+On the deployment Mac, the local demo-token helper reads the signing key from macOS Keychain and copies a fresh two-hour access token to the clipboard. Run the first command and paste the token under **Reservation access → Access token** in one browser session. Click **Use access token**, then run the second command and repeat in a separate browser profile or private window.
 
 ```sh
 node "$HOME/.local/bin/campushub-demo-token.mts" a
