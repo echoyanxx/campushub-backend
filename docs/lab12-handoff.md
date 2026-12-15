@@ -2,7 +2,7 @@
 
 **Prepared December 11, 2026** · Audited baseline `d00aa1f` with Lab 12 test orchestration
 
-CampusHub lets students find campus rooms, equipment, and labs, request a reservation, and manage their own bookings. The local system passed **177 tests** across backend, client, and browser suites. Backend coverage measured **89.23% statements** and **93.93% branches**. Both production images passed local Docker Compose smoke tests. The public Vercel frontend and Render API passed hosted browser and API tests against Atlas. The production screencast remains to be recorded. [System audit](lab12-system-audit.md)
+CampusHub lets students find campus rooms, equipment, and labs, request a reservation, and manage their own bookings. The local system passed **177 tests** across backend, client, and browser suites. Backend coverage measured **89.23% statements** and **93.93% branches**. Both production images passed local Docker Compose smoke tests. The public Vercel frontend and Render API passed hosted browser and API tests against Atlas. [System audit](lab12-system-audit.md), [screencast](https://drive.google.com/file/d/1SLi4s6zY2S-ElDtiaD5VVwegPBofbfos/view?usp=sharing)
 
 ## System ownership
 
@@ -33,7 +33,7 @@ For a production build rehearsal, start the local Compose stack and seed a demo 
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Hosted frontend | The public browser test verified the catalog, booking, active history, overlap rejection, and cancellation through the Vercel rewrite. [Frontend](https://campushub-alpha-rosy.vercel.app) |
 | Environment     | Render holds `MONGODB_URI` and `JWT_SECRET` as runtime configuration. Atlas allows the two Render outbound ranges. Vercel has zero environment variables configured.                       |
-| Screencast      | Record the walkthrough using the seeded demo room and two short-lived demo sessions. [Demo access](deployment.md#use-the-demo-accounts-for-the-screencast)                                 |
+| Screencast      | Walkthrough of the live booking workflow, agent steering, and test evidence. [Watch the screencast](https://drive.google.com/file/d/1SLi4s6zY2S-ElDtiaD5VVwegPBofbfos/view?usp=sharing)    |
 
 For incident triage, first check `/api/v1/health`, then `/api/v1/resources`. If browsing works and reservation calls return `503 AUTH_UNAVAILABLE`, check the backend signing configuration. If create calls fail while reads work, verify the database is a replica set or sharded cluster and inspect provider logs for connection or transaction failures. [Cloud deployment runbook](deployment.md), [API error contract](openapi.yaml), [backend startup](../src/server.ts)
 

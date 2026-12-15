@@ -8,6 +8,7 @@ for the same resource cannot both book the slot.
 
 - [Live CampusHub frontend](https://campushub-alpha-rosy.vercel.app)
 - [Live Render API health check](https://campushub-api-y15l.onrender.com/api/v1/health)
+- [Lab 12 screencast](https://drive.google.com/file/d/1SLi4s6zY2S-ElDtiaD5VVwegPBofbfos/view?usp=sharing)
 
 ## Architecture
 
